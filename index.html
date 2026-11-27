@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Awaaz Saathi – Speak. We find your benefits.</title>
+<meta name="description" content="A voice-first assistant that finds the government schemes you qualify for, in Telugu, Hindi and English.">
+<link rel="stylesheet" href="/style.css"></head><body>
+<header class="nav"><b class="logo">🎙️ Awaaz Saathi</b>
+<nav><a href="#check">Check eligibility</a><a href="#assistant">AI assistant</a><a href="#impact">Impact</a>
+<select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option></select></nav></header>
+
+<section class="hero"><h1>Speak. <span>We find your benefits.</span></h1>
+<p>Millions miss pensions, scholarships and ration cards because forms are hard to read. Awaaz Saathi turns paperwork into a simple conversation in your own language.</p>
+<a class="btn" href="#check">Check my eligibility</a> <a class="btn ghost" href="#assistant">Talk to the assistant</a> <a class="btn ghost" href="https://www.myscheme.gov.in" target="_blank" rel="noopener noreferrer">All government schemes ↗</a></section>
+
+<section class="grid" id="impact">
+<div class="card"><h3>🗣️ Voice-first</h3><p>Speak instead of typing. Works for elderly, low-literacy and visually impaired users.</p></div>
+<div class="card"><h3>🌐 Your language</h3><p>Telugu, Hindi and English today. More Indian languages next.</p></div>
+<div class="card"><h3>✅ No middlemen</h3><p>Find every scheme you qualify for and the documents you need, free of cost.</p></div>
+<div class="card"><h3>🔒 Private</h3><p>We never ask for Aadhaar, bank details or OTP.</p></div></section>
+
+<section id="check" class="panel"><h2>Check your eligibility</h2>
+<form id="form"><label>Full name<input id="name" required minlength="2" maxlength="60" autocomplete="name"></label>
+<label>Age<input id="age" type="number" min="1" max="120" required></label>
+<label>Family yearly income (₹)<input id="income" type="number" min="0" max="100000000" required></label>
+<label>Own farm land?<select id="land"><option value="0">No</option><option value="1">Yes</option></select></label>
+<label>Are you a student?<select id="student"><option value="0">No</option><option value="1">Yes</option></select></label>
+<label>Are you a woman?<select id="female"><option value="0">No</option><option value="1">Yes</option></select></label>
+<label>Are you a widow?<select id="widow"><option value="0">No</option><option value="1">Yes</option></select></label>
+<button class="btn">Find my schemes</button></form><div id="result"></div></section>
+
+<section id="assistant" class="panel"><h2>AI voice assistant</h2>
+<p class="muted">Tap 🎤 and speak, or type. Choose your language at the top.</p>
+<div id="chat" class="chat"></div>
+<div class="row"><input id="msg" maxlength="500" placeholder="Ask about pension, scholarship, ration card…"><button id="mic" class="btn ghost" aria-label="Speak">🎤</button><button id="send" class="btn">Send</button></div></section>
+
+<footer>© Awaaz Saathi · Demo eligibility rules, please confirm at your nearest Mee Seva / CSC office · <a href="/admin">Admin</a></footer>
+<script src="/app.js" defer></script></body></html>
