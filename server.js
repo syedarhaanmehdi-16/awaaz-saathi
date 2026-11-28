@@ -101,7 +101,7 @@ app.delete('/api/admin/applications/:id', auth, h(async (q, s) => {
 }));
 
 // ---------- Pages ----------
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(express.static(path.join(__dirname, 'public'), { etag: false, setHeaders: r => r.setHeader('Cache-Control', 'no-store') }));
 app.get('/admin', (q, s) => s.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.use((err, q, s, n) => s.status(400).json({ error: 'Bad request' }));
 app.use((q, s) => s.status(404).send('Not found'));
