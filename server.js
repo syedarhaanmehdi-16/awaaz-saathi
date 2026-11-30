@@ -5,9 +5,10 @@ const express = require('express'), helmet = require('helmet'), rateLimit = requ
 
 const { MONGODB_URI, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, GEMINI_API_KEY } = process.env;
 const PROD = process.env.NODE_ENV === 'production';
-if (!MONGODB_URI || !JWT_SECRET || JWT_SECRET.length < 32) {
-  console.error('Missing MONGODB_URI or JWT_SECRET (32+ chars) in .env'); process.exit(1);
-}
+const DEMO = !MONGODB_URI;   // no keys at all: the app still starts, using in-memory storage
+if (!DEMO && (!JWT_SECRET || JWT_SECRET.length < 32)) { console.error('Set a JWT_SECRET (32+ chars) in .env'); process.exit(1); }
+const SECRET = JWT_SECRET && JWT_SECRET.length >= 32 ? JWT_SECRET : require('crypto').randomBytes(32).toString('hex');
+if (DEMO) console.log('DEMO MODE: no MONGODB_URI found, so data is kept in memory and resets on restart.');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -24,8 +25,14 @@ app.use(mongoSanitize());                                   // blocks NoSQL inje
 app.use('/api', rateLimit({ windowMs: 60000, limit: 60, standardHeaders: true, legacyHeaders: false }));
 
 // ---------- Database models ----------
-const Admin = mongoose.model('Admin', new mongoose.Schema({ email: { type: String, unique: true }, hash: String }));
-const Application = mongoose.model('Application', new mongoose.Schema({
+const memStore = () => { const rows = []; let n = 0; return {   // tiny in-memory stand-in used in demo mode
+  async create(d) { const r = { _id: String(++n), createdAt: new Date(), ...d }; rows.push(r); return r; },
+  find() { const q = { sort: () => q, limit: () => q, lean: async () => [...rows].reverse().slice(0, 200) }; return q; },
+  async countDocuments() { return rows.length; },
+  async deleteOne({ _id }) { const i = rows.findIndex(r => r._id === _id); if (i > -1) rows.splice(i, 1); },
+  async findOne({ email }) { return rows.find(r => r.email === email) || null; } }; };
+const Admin = DEMO ? memStore() : mongoose.model('Admin', new mongoose.Schema({ email: { type: String, unique: true }, hash: String }));
+const Application = DEMO ? memStore() : mongoose.model('Application', new mongoose.Schema({
   name: String, age: Number, income: Number, land: Boolean, student: Boolean, female: Boolean,
   widow: Boolean, lang: String, schemes: [String]
 }, { timestamps: true }));
@@ -88,15 +95,15 @@ app.post('/api/admin/login', rateLimit({ windowMs: 15 * 60000, limit: 5, message
     const a = await Admin.findOne({ email: email.toLowerCase().trim() });
     const ok = await bcrypt.compare(password, a ? a.hash : DUMMY);   // same timing either way
     if (!a || !ok) return res.status(401).json({ error: 'Wrong email or password' });
-    res.cookie('tok', jwt.sign({ id: a._id }, JWT_SECRET, { expiresIn: '2h', algorithm: 'HS256' }), cookieOpts).json({ ok: true });
+    res.cookie('tok', jwt.sign({ id: a._id }, SECRET, { expiresIn: '2h', algorithm: 'HS256' }), cookieOpts).json({ ok: true });
   }));
-const auth = (q, s, n) => { try { jwt.verify(q.cookies.tok, JWT_SECRET, { algorithms: ['HS256'] }); n(); } catch { s.status(401).json({ error: 'Login required' }); } };
+const auth = (q, s, n) => { try { jwt.verify(q.cookies.tok, SECRET, { algorithms: ['HS256'] }); n(); } catch { s.status(401).json({ error: 'Login required' }); } };
 app.post('/api/admin/logout', (q, s) => s.clearCookie('tok').json({ ok: true }));
 app.get('/api/admin/data', auth, h(async (q, s) => {
   s.json({ total: await Application.countDocuments(), list: await Application.find().sort({ createdAt: -1 }).limit(200).lean() });
 }));
 app.delete('/api/admin/applications/:id', auth, h(async (q, s) => {
-  if (!mongoose.isValidObjectId(q.params.id)) return s.status(400).json({ error: 'Bad id' });
+  if (!DEMO && !mongoose.isValidObjectId(q.params.id)) return s.status(400).json({ error: 'Bad id' });
   await Application.deleteOne({ _id: q.params.id }); s.json({ ok: true });
 }));
 
@@ -106,10 +113,15 @@ app.get('/admin', (q, s) => s.sendFile(path.join(__dirname, 'public', 'admin.htm
 app.use((err, q, s, n) => s.status(400).json({ error: 'Bad request' }));
 app.use((q, s) => s.status(404).send('Not found'));
 
-mongoose.connect(MONGODB_URI).then(async () => {
+(DEMO ? Promise.resolve() : mongoose.connect(MONGODB_URI)).then(async () => {
   if (!(await Admin.countDocuments())) {
-    if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) { console.error('Set ADMIN_EMAIL and a 12+ char ADMIN_PASSWORD in .env'); process.exit(1); }
-    await Admin.create({ email: ADMIN_EMAIL.toLowerCase().trim(), hash: await bcrypt.hash(ADMIN_PASSWORD, 12) });
+    let email = ADMIN_EMAIL, pass = ADMIN_PASSWORD;
+    if (!email || !pass || pass.length < 12) {
+      if (!DEMO) { console.error('Set ADMIN_EMAIL and a 12+ char ADMIN_PASSWORD in .env'); process.exit(1); }
+      email = 'admin@demo.local'; pass = require('crypto').randomBytes(9).toString('base64url');
+      console.log('DEMO ADMIN LOGIN (changes every start)  email: ' + email + '   password: ' + pass);
+    }
+    await Admin.create({ email: email.toLowerCase().trim(), hash: await bcrypt.hash(pass, 12) });
     console.log('Admin account created. You can now remove ADMIN_PASSWORD from .env');
   }
   app.listen(process.env.PORT || 3000, () => console.log('Awaaz Saathi running on port ' + (process.env.PORT || 3000)));
